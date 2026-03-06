@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GestãoBanco – Monitoramento Financeiro</title>
+  <meta name="description" content="Dashboard de monitoramento financeiro – Banco Inter" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
+    rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script src="parser.js"></script>
+  <link rel="stylesheet" href="style.css" />
+</head>
+
+<body>
+
+  <!-- ─── HEADER ──────────────────────────────────────────────────────────── -->
+  <header class="header">
+    <div class="header-left">
+      <div class="logo">
+        <div class="logo-icon">G</div>
+        <div>
+          <span class="logo-title">GestãoBanco</span>
+          <span class="logo-sub">Banco Inter</span>
+        </div>
+      </div>
+    </div>
+    <div class="header-right">
+      <div class="live-badge" id="live-badge">
+        <span class="live-dot"></span>
+        <span>Ao Vivo</span>
+      </div>
+      <div class="last-update">
+        <span class="update-label">Atualizado</span>
+        <span id="last-update-time">--:--:--</span>
+      </div>
+      <button class="refresh-btn" id="btn-refresh" title="Forçar atualização">
+        <span class="refresh-icon">↻</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ─── IMPORT BANNER ───────────────────────────────────────────────────── -->
+  <div class="import-banner" id="import-banner">
+    <span>📂</span>
+    <div class="import-banner-text">
+      <strong>Importar extrato do Inter</strong>
+      <span>Exporte no app e importe aqui (OFX ou CSV)</span>
+    </div>
+    <a href="https://contadigital.inter.co/" target="_blank" class="import-inter-link">
+      🏦 Baixar extrato
+    </a>
+    <label class="import-btn" for="input-extrato">
+      ↑ Importar arquivo
+    </label>
+    <input type="file" id="input-extrato" accept=".ofx,.csv,.qbo" style="display:none" />
+    <span class="import-status" id="import-status">
+      <span id="arquivo-importado"></span>
+    </span>
+  </div>
+
+  <!-- ─── MAIN ─────────────────────────────────────────────────────────────── -->
+  <main class="main">
+
+    <!-- Filtro de Mês -->
+    <div class="filter-bar">
+      <label class="filter-label">Visualizando:</label>
+      <div class="month-pills" id="month-pills"></div>
+    </div>
+
+    <!-- ─── CARDS RESUMO ──────────────────────────────────────────────────── -->
+    <section class="cards-grid">
+      <div class="card card-saldo" id="card-saldo">
+        <div class="card-icon">💰</div>
+        <div class="card-info">
+          <span class="card-label">Saldo Atual</span>
+          <span class="card-value" id="val-saldo">R$ --,--</span>
+          <span class="card-sub">Estimado pelo extrato</span>
+        </div>
+        <div class="card-glow"></div>
+      </div>
+
+      <div class="card card-entradas">
+        <div class="card-icon">📈</div>
+        <div class="card-info">
+          <span class="card-label">Total Entradas</span>
+          <span class="card-value" id="val-entradas">R$ --,--</span>
+          <span class="card-sub">Este mês</span>
+        </div>
+        <div class="card-trend trend-up">↑</div>
+        <div class="card-glow"></div>
+      </div>
+
+      <div class="card card-saidas">
+        <div class="card-icon">📉</div>
+        <div class="card-info">
+          <span class="card-label">Total Saídas</span>
+          <span class="card-value" id="val-saidas">R$ --,--</span>
+          <span class="card-sub">Este mês</span>
+        </div>
+        <div class="card-trend trend-down">↓</div>
+        <div class="card-glow"></div>
+      </div>
+
+      <div class="card card-guardar">
+        <div class="card-icon">🏦</div>
+        <div class="card-info">
+          <span class="card-label">Quanto Guardar</span>
+          <span class="card-value" id="val-guardar">R$ --,--</span>
+          <span class="card-sub">20% das entradas</span>
+        </div>
+        <div class="card-glow"></div>
+      </div>
+
+      <div class="card card-dizimo">
+        <div class="card-icon">🙏</div>
+        <div class="card-info">
+          <span class="card-label">Dízimo</span>
+          <span class="card-value" id="val-dizimo">R$ --,--</span>
+          <span class="card-sub" id="sub-dizimo">10% — reseta dia 30</span>
+        </div>
+        <div class="card-glow"></div>
+      </div>
+
+      <div class="card card-livre">
+        <div class="card-icon">🎯</div>
+        <div class="card-info">
+          <span class="card-label">Livre para Gastar</span>
+          <span class="card-value" id="val-livre">R$ --,--</span>
+          <span class="card-sub">Entradas − Saídas − Reserva − Dízimo</span>
+        </div>
+        <div class="card-glow"></div>
+      </div>
+    </section>
+
+    <!-- ─── GRÁFICOS ──────────────────────────────────────────────────────── -->
+    <section class="charts-grid">
+      <!-- Barras: Entradas vs Saídas mensais -->
+      <div class="chart-card chart-wide">
+        <div class="chart-header">
+          <h2 class="chart-title">📊 Entradas vs Saídas — Últimos Meses</h2>
+        </div>
+        <div class="chart-body">
+          <canvas id="chart-bars"></canvas>
+        </div>
+      </div>
+
+      <!-- Pizza: Categorias de Entradas -->
+      <div class="chart-card">
+        <div class="chart-header">
+          <h2 class="chart-title">🥧 Categorias de Entradas</h2>
+        </div>
+        <div class="chart-body chart-body-pie">
+          <canvas id="chart-pie"></canvas>
+        </div>
+      </div>
+
+      <!-- Linha: Fluxo de Caixa -->
+      <div class="chart-card">
+        <div class="chart-header">
+          <h2 class="chart-title">📈 Fluxo de Caixa</h2>
+        </div>
+        <div class="chart-body">
+          <canvas id="chart-line"></canvas>
+        </div>
+      </div>
+
+      <!-- Barras Horizontais: Top locais de gasto -->
+      <div class="chart-card chart-wide">
+        <div class="chart-header">
+          <h2 class="chart-title">🗺️ Onde Mais Gasto — Top Locais</h2>
+        </div>
+        <div class="chart-body chart-body-locais">
+          <canvas id="chart-locais"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- ─── AGENDA / ALARMES ───────────────────────────────────────────────── -->
+    <section class="agenda-section">
+      <div class="agenda-header">
+        <h2 class="chart-title">📅 Agenda e Lembretes</h2>
+        <span class="agenda-sub">Seus compromissos financeiros mensais</span>
+      </div>
+      <div class="agenda-cards" id="agenda-cards">
+        <!-- Renderizado pelo JS -->
+      </div>
+    </section>
+
+    <!-- ─── TABELA DE TRANSAÇÕES ──────────────────────────────────────────── -->
+    <section class="table-section">
+      <div class="table-header">
+        <h2 class="chart-title">🧾 Transações Recentes</h2>
+        <div class="table-filters">
+          <button class="filter-btn active" data-filter="all">Todas</button>
+          <button class="filter-btn" data-filter="CREDITO">Entradas</button>
+          <button class="filter-btn" data-filter="DEBITO">Saídas</button>
+        </div>
+      </div>
+      <div id="empty-state" class="empty-state" style="display:none">
+        <div class="empty-icon">📂</div>
+        <p>Importe seu extrato do Inter para ver as transações</p>
+        <label class="import-btn" for="input-extrato" style="display:inline-flex;margin-top:12px">
+          ↑ Importar extrato
+        </label>
+      </div>
+      <div class="table-wrapper" id="table-wrapper">
+        <table class="transactions-table">
+          <thead>
+            <tr>
+              <th>Data</th>
+              <th>Descrição</th>
+              <th>Tipo</th>
+              <th class="text-right">Valor</th>
+            </tr>
+          </thead>
+          <tbody id="table-body">
+            <tr class="skeleton-row">
+              <td colspan="4">
+                <div class="skeleton"></div>
+              </td>
+            </tr>
+            <tr class="skeleton-row">
+              <td colspan="4">
+                <div class="skeleton"></div>
+              </td>
+            </tr>
+            <tr class="skeleton-row">
+              <td colspan="4">
+                <div class="skeleton"></div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ─── TOAST ────────────────────────────────────────────────────────────── -->
+  <div class="toast" id="toast"></div>
+
+  <script src="app.js"></script>
+</body>
+
+</html>
